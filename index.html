@@ -395,7 +395,7 @@ const bt=t=>(CFG.w[t]&&CFG.w[t].base)||t; // базовый тип оружия 
 const rnd=Math.random;
 const pick=a=>a[Math.floor(rnd()*a.length)];
 const pct=x=>Math.round(x*100)+'%';
-const BUILD=49;const PATCH=2; // PATCH: видимая подверсия без сброса забега // номер сборки: при смене незаконченный забег сбрасывается (цифры робота могли поменяться)
+const BUILD=49;const PATCH=3; // PATCH: видимая подверсия без сброса забега // номер сборки: при смене незаконченный забег сбрасывается (цифры робота могли поменяться)
 const KEY='varior_proto_v11',OLD=['varior_proto_v10','varior_proto_v9','varior_proto_v8','varior_proto_v7','varior_proto_v6','varior_proto_v5','varior_proto_v4','varior_proto_v3','varior_proto_v2','varior_proto_v1'];
 let S;
 
@@ -1750,7 +1750,7 @@ function logFight(B,won){const R=S.run;if(!R||!B)return;R.log=R.log||[];const T0
     out:`${Math.round(o.sum/X)}: ${o.txt}; броня врага погасила ${Math.round(o.ab/X)}`,inn:`${Math.round(i.sum/X)}: ${i.txt}; ваша броня погасила ${Math.round(i.ab/X)}${B.rt&&B.rt.healP?`; регенерация вылечила ${Math.round(B.rt.healP/X)}`:''}`})}
 function repText(){const R=S.run,E=S.ended,L=(R&&R.log)||(E&&E.log)||[],U=(R&&R.ups)||(E&&E.ups)||[],rb=CFG.robots[(R&&R.robot)||(E&&E.robot)]||{};
   const md={turn:'Пошаговый',rt:'Перестрелка',auto:'Автобой'}[S.meta.mode]||S.meta.mode;
-  let t=`Varior отчёт · версия ${BUILD} · ${md} · ${rb.name||''} · ${R?CFG.rounds[R.r].name:E?E.round:''}\n`;
+  let t=`Varior отчёт · версия ${BUILD}.${PATCH} · ${md} · ${rb.name||''} · ${R?CFG.rounds[R.r].name:E?E.round:''}\n`;
   if(E&&!R)t+=`Итог: ${E.win?'раунд пройден':'дошёл до чекпойнта '+E.cp+' из '+(E.cps||CFG.cps)}, побед ${E.kills}, лом ${E.earned}\n`;
   if(R)t+=`Сейчас: чекпойнт ${R.cp}, прочность ${hx(R.hp)}/${hx(R.maxHp)}, оружие ${R.w.map(w=>W(w.t).name+' ур.'+w.lvl+(w.ucd?' (ульта −'+w.ucd+')':'')).join(', ')}\n`;
   L.forEach(x=>{t+=`\n${x.cp}. ${NK[x.k]||x.k} · ${x.e} [${x.ew}]${x.tr?' · '+x.tr:''} · ${x.won?'ПОБЕДА':'ПОРАЖЕНИЕ'} · ${x.t} · прочность ${x.hp}\n   Вы нанесли ${x.out}\n   По вам ${x.inn}\n`});
