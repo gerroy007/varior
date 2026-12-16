@@ -227,6 +227,8 @@ const CFG={
         cash:{name:'Стартовый лом забега',desc:'+5 лома забега на старте',cost:[20,30,40,50,60]},
         disc:{name:'Разборщик',desc:'Снять модуль с врага на 1 лом дешевле',cost:[40,60,80]},
         shell:{name:'Снаряд в стволе',desc:'Начинать забег с 1 снарядом Главного калибра',cost:[60]}}},
+    wreck:{gone:{fight:+(globalThis.WG||0.35),elite:0.15,boss:0},keep:+(globalThis.WK||0.6)}, // Paha 2026-12-16: часть врагов разносит полностью, у остальных уцелевает только часть модулей
+    botK:0.6, // штраф за стекинг «Ремонтных ботов»: каждый следующий даёт ×0.6 от предыдущего
     dt:{raw:+(globalThis.DR||0.7)}, // 4 типа урона (Paha 2026-12-16): шокер и фреон бьют мимо брони, но урон ×raw
     jam:{sec:15,k:1.5,push:0.5}, // помехи от ульты шокера: случайный модуль врага перезаряжается дольше
     start:{elec:['gun','laser']},bonus:{elec:{laser:0.4,shock:0.6}}, // Электрик в автобое: профильное оружие лазер
@@ -871,7 +873,8 @@ function win(){
   if(R.ars==='armor')RK(R.res).forEach(t=>R.res[t]=+Math.min(CFG.resMax,(R.res[t]||0)+arsV('armor')).toFixed(3));
   if(R.ars==='energy')R.en=Math.min(R.maxEn,R.en+Math.round(R.maxEn*arsV('energy')));
   if(R.ars==='heal')R.hp=Math.min(R.maxHp,R.hp+Math.round(R.maxHp*arsV('heal')));
-  R.trophy=B.e.w.map(w=>({t:w.t,n:w.n||1}));R.taken=[];R.trophyName=B.e.name;R.trophyTrait=B.e.trait||null;
+  R.trophy=B.e.w.map(w=>({t:w.t,n:w.n||1}));R.taken=[];R.trophyName=B.e.name;R.trophyTrait=B.e.trait||null;R.wreckGone=0;
+  if(R.cps){const D=CFG.auto2.wreck,kk=B.e.boss?'boss':B.e.elite?'elite':'fight';if(rnd()<D.gone[kk]){R.trophy=[];R.trophyTrait=null;R.wreckGone=1}else{let tr=[];B.e.w.forEach(w=>{let n=0;for(let i=0;i<(w.n||1);i++)if(rnd()<D.keep)n++;if(n)tr.push({t:w.t,n})});if(!tr.length){const w=pick(B.e.w);tr=[{t:w.t,n:1}]}R.trophy=tr}}
   try{logFight(B,true)}catch(e){}
   if(autoM()){g=Math.round(g*(R.cps?CFG.auto2.cashK:1));R.cash=(R.cash||0)+g;const Cn=CFG.cannon;if(B.e.cannon&&R.cp<=Cn.until&&(R.shells||0)<Cn.max&&rnd()<Cn.drop){R.shells=(R.shells||0)+1;R.shellDrop=1}else R.shellDrop=0}else M.scrap+=g;
   R.kills++;R.earned+=g;M.best[R.r]=Math.max(M.best[R.r]||0,R.cp);
@@ -922,7 +925,7 @@ function oText(o){
   if(o.k==='lvl'){const w=R.w.find(x=>x.t===o.t);return [TP+ic(o.t)+W(o.t).name+' ур.'+(w.lvl+X),'+'+pct(CFG.lvlStep*X)+(autoM()&&bt(o.t)!=='gun'?' к урону ульты и сила патронов':' урона')+' (сейчас ур.'+w.lvl+')'+(X>1?'. Двойной трофей: у врага было несколько таких модулей':'')]}
   if(o.k==='res')return [TP+ic(o.t)+'Броня: '+W(o.t).name.toLowerCase(),'+'+pct(Math.min(O.res*X,O.resMax-R.res[o.t]))+' брони, тип: '+resName(o.t)+' (сейчас '+pct(R.res[o.t])+(('kin' in R.res)?' → '+pct(Math.min(O.resMax,stackR(R.res[o.t]||0,O.res*X))):'')+')'+(o.tr?'. Обшивка снята с врага':'')];
   if(o.k==='hp'){const d=Math.round(R.maxHp*O.hp);return ['Усиленный корпус','+'+pct(O.hp)+' к макс. прочности (+'+hx(d)+') и сразу ремонт на '+hx(d)]}
-  if(o.k==='hr')return ['Ремонтные боты','+'+fmtE(O.hr*100)+'% регенерации: '+fmtE(R.maxHp*(R.hr+O.hr)*HX())+' прочности'+perT()+' в бою (сейчас '+fmtE(R.maxHp*R.hr*HX())+')'];
+  if(o.k==='hr'){const dh=botHr(R);return ['Ремонтные боты','+'+fmtE(dh*100)+'% регенерации'+((R.bots||0)?' (бот №'+((R.bots||0)+1)+', каждый следующий слабее)':'')+': '+fmtE(R.maxHp*(R.hr+dh)*HX())+' прочности'+perT()+' в бою (сейчас '+fmtE(R.maxHp*R.hr*HX())+')']};
   if(o.k==='en')return ['Ёмкость реактора','+'+O.en+' к ёмкости (и к пополнению за ход), зарядка на '+O.en+' (сейчас '+Math.floor(R.en)+'/'+R.maxEn+')'];
   if(o.k==='auto'||o.k==='auto2'){const a=(CFG.robots[R.robot]||CFG.robots.fat).auto,l=R.autoLvl||1;return [a.name+' ур.'+(l+1),'+'+pct(CFG.autoStep)+' к силе автомодуля: '+Math.round(a.val*(1+CFG.autoStep*l)*10)/10+(a.t==='heal'?' ремонта':' урона')+' каждый ход']}
   if(o.k==='regen')return ['Ускоритель реактора','+'+pct(O.rp)+' регенерации: '+fmtE(R.maxEn*(R.rp+O.rp))+' энергии за ход (сейчас '+fmtE(R.maxEn*R.rp)+')'];
@@ -936,7 +939,7 @@ function applyO(o){
   if(o.k==='lvl'){const w=R.w.find(x=>x.t===o.t);w.lvl=Math.min(CFG.maxLvl,w.lvl+(o.x||1))}
   if(o.k==='res')R.res[o.t]=+Math.min(O.resMax,('kin' in R.res)?stackR(R.res[o.t]||0,O.res*(o.x||1)):R.res[o.t]+O.res*(o.x||1)).toFixed(2);
   if(o.k==='hp'){const d=Math.round(R.maxHp*O.hp);R.maxHp+=d;R.hp=Math.min(R.maxHp,R.hp+d)}
-  if(o.k==='hr')R.hr=+((R.hr||0)+O.hr).toFixed(4);
+  if(o.k==='hr'){R.hr=+((R.hr||0)+botHr(R)).toFixed(5);R.bots=(R.bots||0)+1}
   if(o.k==='en'){R.maxEn+=O.en;R.en=Math.min(R.maxEn,(R.en??0)+O.en)}
   if(o.k==='auto'||o.k==='auto2')R.autoLvl=Math.min(CFG.autoMax,(R.autoLvl||1)+1);
   if(o.k==='regen')R.rp=+(R.rp+O.rp).toFixed(3);
@@ -958,6 +961,8 @@ const AUTO_PM={ // плюсы/минусы корпусов в автобое (�
   bomber:['Гранатомёт +15%, лучшая броня от взрыва','Дыра в броне от ЭМ']};
 const hrC=b=>autoM()&&b.blood?CFG.auto2.rep.hr*CFG.auto2.rep.fat:(b.hr||0); // Толстяк в автобое: регенерация от ремонтного блока ×2
 const trDesc=k=>k==='regen'&&autoM()?`Чинится на ${pct(CFG.traits.regen.auto)} прочности каждые ${CFG.rt.turnSec} с (до ${CFG.auto2.ot.at}-й секунды боя)`:CFG.traits[k].desc;
+const botHr=R=>CFG.offer.hr*(R&&R.cps?Math.pow(CFG.auto2.botK,R.bots||0):1);
+const ovX=B=>B&&B.rt&&B.rt.auto&&B.phase==='over'?CFG.rt.hpX:1; // после боя прочность уже в единицах забега — показываем как в бою
 const HX=()=>autoM()?CFG.rt.hpX:1,hx=v=>Math.round(v*HX()),perT=()=>autoM()?' за '+CFG.rt.turnSec+' с':'/ход'; // автобой: все цифры в единицах боя
 const rtShot=(f,w)=>Math.max(1,Math.round(perHit(f,w)*CFG.rt.hpX*CFG.rt.cd[w.t]/CFG.rt.turnSec));
 const dmgStr=(f,w)=>w.off?'сожжён':dmgd(w)?(autoM()&&bt(w.t)==='gun'?hx(perHit(f,w)/2)+' ⚠':S.B&&S.B.rt?rtShot(f,w)+' ⚠':Math.round(perHit(f,w)/2)+' ⚠'):String(autoM()?(bt(w.t)==='gun'?hx(perHit(f,w)):w.t==='rep'?'ремонт':(()=>{try{return 'ульта '+Math.round(autoCd(f,w))+' с'}catch(e){return 'ульта'}})()):S.B&&S.B.rt?rtShot(f,w):perHit(f,w));
@@ -978,7 +983,7 @@ function takeMod(v){const [t,al]=String(v).split(':'),R=S.run,i=takeInfo(t,!!al)
 // ОБЛОМКИ (Paha 2026-12-15): в автобое бесплатного апгрейда после боя нет; трофеи с обломков врага покупаются за лом забега, каждый один раз
 function wreckOffers(){return trophyOffers().filter(o=>o.tr).map(o=>({...o,price:CFG.auto2.tp}))}
 function wreckScr(){const R=S.run;
-  return `<section class="wrap band"><h2>Обломки «${R.trophyName||'врага'}»</h2><p class="mute">Бесплатного апгрейда нет: всё, что можно взять с обломков, стоит лом забега. У вас <span class="scrap">${R.cash||0}</span>.</p>
+  return `<section class="wrap band"><h2>Обломки «${R.trophyName||'врага'}»</h2><p class="mute">Бесплатного апгрейда нет: всё, что можно взять с обломков, стоит лом забега. У вас <span class="scrap">${R.cash||0}</span>.</p>${R.wreckGone?'<p><b>Враг разнесён в клочья: целых модулей не осталось.</b> Остался только лом.</p>':R.trophy&&R.trophy.length?`<p class="small mute">Уцелели модули: ${R.trophy.map(o=>W(o.t).name+(o.n>1?' ×'+o.n:'')).join(', ')}</p>`:''}
   <div class="offer" style="margin-top:12px">${S.offer.map((o,i)=>{const [h,d]=oText(o);return `<button data-a="offer" data-v="${i}" id="offer-${i}" class="${o.k==='mod'?'om':''}" ${o.sold||(R.cash||0)<o.price?'disabled':''}><b>${h}</b><span class="mute small">${d}</span><span class="scrap">${o.sold?'куплено':o.price+' лома'}</span></button>`}).join('')||'<span class="small mute">С этих обломков улучшений нет.</span>'}</div>
   ${takeRow()}<div class="row" style="margin-top:14px"><button class="main" data-a="tnext" id="tnext">Дальше</button>${R.rerolls?`<button data-a="reroll" id="reroll">Перебросить (осталось ${R.rerolls})</button>`:''}</div>
   <div style="margin-top:16px">${robotCard(R)}</div></section>`}
@@ -1171,11 +1176,11 @@ function fighter(f,flip){
   const B=S.B,A=anim&&B.ev&&B.ev[anim.i],on=A&&A.on===f.side,hit=on&&A.k!=='heal'&&!A.miss,lunge=A&&A.k==='hit'&&A.a===f.side&&!A.auto;
   if(A){f={...f,hp:A.s[f.side][0],en:A.s[f.side][1]}}
   return `<div class="fs"><h3>${f.name}${f.boss?' · босс':''}</h3>
-  ${bar(f.hp,f.maxHp,'','Прочность')}${isAuto(B)?(f.side==='p'?(f.blood?`<div class="bar blood"><i style="width:${Math.round((B.rt.boostT>0?B.rt.boostT/CFG.auto.fat.dur:1-Math.max(0,B.rt.ohCd)/CFG.auto.fat.cd)*100)}%;background:#ff5a2a"></i><span>🔥 ${B.rt.boostT>0?'перегрев '+Math.ceil(B.rt.boostT)+' с':'перегрев через '+Math.ceil(B.rt.ohCd)+' с'}</span></div>`:`<div class="bar rep"><i style="width:${nob(f)?Math.round((f.nobUntil-B.rt.t)/CFG.auto.rep.nob*100):B.rt.repUsed?0:Math.round(Math.min(1,B.rt.t/CFG.auto.rep.after)*100)}%;${nob(f)?'background:#b06aff':''}"></i><span>🔧 ${nob(f)?'без бонусов '+Math.ceil(f.nobUntil-B.rt.t)+' с':B.rt.repUsed?'ремонт использован':B.rt.t<CFG.auto.rep.after?'ремонт через '+Math.ceil(CFG.auto.rep.after-B.rt.t)+' с':'ремонт +'+pct(CFG.auto.rep.heal)+' готов'}</span></div>`):`<div class="bar rep"><i style="width:${f.repairs<CFG.enemyRepair.max?100:0}%"></i><span>🔧 ${f.repairs<CFG.enemyRepair.max?'ремонт ниже '+pct(CFG.enemyRepair.below):'ремонт использован'}</span></div>`):f.blood?`<div class="lbl small"><span>На крови</span><span class="mute">приёмы до ${pct(f.blood.min)}</span></div>`:bar(f.en,f.maxEn,'en','Энергия')}
+  ${bar(f.hp*ovX(B),f.maxHp*ovX(B),'','Прочность')}${isAuto(B)?(f.side==='p'?(f.blood?`<div class="bar blood"><i style="width:${Math.round((B.rt.boostT>0?B.rt.boostT/CFG.auto.fat.dur:1-Math.max(0,B.rt.ohCd)/CFG.auto.fat.cd)*100)}%;background:#ff5a2a"></i><span>🔥 ${B.rt.boostT>0?'перегрев '+Math.ceil(B.rt.boostT)+' с':'перегрев через '+Math.ceil(B.rt.ohCd)+' с'}</span></div>`:`<div class="bar rep"><i style="width:${nob(f)?Math.round((f.nobUntil-B.rt.t)/CFG.auto.rep.nob*100):B.rt.repUsed?0:Math.round(Math.min(1,B.rt.t/CFG.auto.rep.after)*100)}%;${nob(f)?'background:#b06aff':''}"></i><span>🔧 ${nob(f)?'без бонусов '+Math.ceil(f.nobUntil-B.rt.t)+' с':B.rt.repUsed?'ремонт использован':B.rt.t<CFG.auto.rep.after?'ремонт через '+Math.ceil(CFG.auto.rep.after-B.rt.t)+' с':'ремонт +'+pct(CFG.auto.rep.heal)+' готов'}</span></div>`):`<div class="bar rep"><i style="width:${f.repairs<CFG.enemyRepair.max?100:0}%"></i><span>🔧 ${f.repairs<CFG.enemyRepair.max?'ремонт ниже '+pct(CFG.enemyRepair.below):'ремонт использован'}</span></div>`):f.blood?`<div class="lbl small"><span>На крови</span><span class="mute">приёмы до ${pct(f.blood.min)}</span></div>`:bar(f.en,f.maxEn,'en','Энергия')}
   <div class="bw ${f.frozen>0?'frozen':''} ${f.side==='e'&&rtWarn(B)?'charging':''} ${lunge?(flip?'ll':'lr'):''} ${A&&A.k==='hit'?'late':''}">${bot(f,flip,hit)}${fxLayer(f,A)}${on?`<span class="pop ${A.k==='heal'?'heal':''} ${A.t?'c-'+A.t:''}">${A.txt}</span>`:''}</div>
   ${f.side==='e'&&!anim&&B.intent&&B.phase!=='over'&&(!B.rt||rtIntent(B))?`<div class="intent ${B.intent.heavy?'hv':''}">${B.rt?rtIntent(B):intentText(B)}</div>`:''}
   <div class="stat">${f.hr?`<span class="chip${hrOf(f)>f.hr?' up':''}" title="Регенерация прочности каждый ход">${hrOf(f)>f.hr?'Регенерация ×'+Math.round(hrOf(f)/f.hr):'Ремонт'} +${fmtE(f.maxHp*hrOf(f))}</span>`:''}${f.auto?`<span class="chip" title="Срабатывает каждый ход">${f.auto.t==='heal'?'Ремонт +'+Math.round(autoVal(f)):ic(f.auto.t)+'авто '+Math.round(autoVal(f))}</span>`:''}${statusChips(f)}${f.perk?`<span class="chip pk" title="${f.perk.desc}">${f.perk.name}: ${f.perkUsed?'сработала':'готова'}</span>`:''}</div>
-  <div class="ib"><div><span class="ih">Урон</span>${f.w.map(w=>{const b=(f.bonus||{})[w.t],wr=f.side==='e'&&rtWarn(B),gl=wr&&wr.t===w.t,sh=B.rt?Math.round(rtShare(f,w.t)*100):-1;return `<span class="chip${gl?' glow':w.off||dmgd(w)?' hurt':b?' up':''}" title="${W(w.t).name}${w.dmg?', повреждено лазером':hotOn(w)?', ствол перегрет':''}${b?', бонус +'+pct(b):''}${sh>=0?', доля урона '+sh+'%':''}"${sh>0?` style="background:linear-gradient(90deg,${W(w.t).color}55 ${sh}%,#0b2022 ${sh}%)"`:''}>${mIc(w)}${isAuto(B)?(w.off&&w.fixAt?'🔧'+Math.ceil(w.fixAt-B.rt.t)+' с':w.t==='rep'?'реген':Math.round(totW(f,w.t))):dmgStr(f,w)}${sh>=0?`<small class="mute">${sh}%</small>`:''}</span>`}).join('')}</div>
+  <div class="ib"><div><span class="ih">Урон</span>${f.w.map(w=>{const b=(f.bonus||{})[w.t],wr=f.side==='e'&&rtWarn(B),gl=wr&&wr.t===w.t,sh=B.rt?Math.round(rtShare(f,w.t)*100):-1;return `<span class="chip${gl?' glow':w.off||dmgd(w)?' hurt':b?' up':''}" title="${W(w.t).name}${w.dmg?', повреждено лазером':hotOn(w)?', ствол перегрет':''}${b?', бонус +'+pct(b):''}${sh>=0?', доля урона '+sh+'%':''}"${sh>0?` style="background:linear-gradient(90deg,${W(w.t).color}55 ${sh}%,#0b2022 ${sh}%)"`:''}>${mIc(w)}${isAuto(B)?(w.off&&w.fixAt?'🔧'+Math.ceil(w.fixAt-B.rt.t)+' с':w.t==='rep'?(f.side==='p'?'+'+Math.round(B.rt.healP||0):'реген'):Math.round(totW(f,w.t))):dmgStr(f,w)}${sh>=0?`<small class="mute">${sh}%</small>`:''}</span>`}).join('')}</div>
   <div><span class="ih">Броня</span>${RK(f.res).filter(t=>f.res[t]).map(t=>`<span class="chip${f.res[t]<0?' dn':''}" title="${W(t).name}">${ic(t)}${shT(t)}${f.res[t]>0?'+':''}${pct(f.res[t])}</span>`).join('')||'<span class="mute small">нет</span>'}</div></div></div>`;
 }
 function matrix(p,e){
@@ -1663,11 +1668,11 @@ function fighterC(f,flip){
   if(A){f={...f,hp:A.s[f.side][0],en:A.s[f.side][1]}}
   const wr=f.side==='e'&&rtWarn(B);
   return `<div class="fs"><h3>${f.name}${f.boss?' · босс':''}</h3>
-  ${bar(f.hp,f.maxHp,'','❤')}${isAuto(B)?(f.side==='p'?(f.blood?`<div class="bar blood"><i style="width:${Math.round((B.rt.boostT>0?B.rt.boostT/CFG.auto.fat.dur:1-Math.max(0,B.rt.ohCd)/CFG.auto.fat.cd)*100)}%;background:#ff5a2a"></i><span>🔥 ${B.rt.boostT>0?'перегрев '+Math.ceil(B.rt.boostT)+' с':'перегрев через '+Math.ceil(B.rt.ohCd)+' с'}</span></div>`:`<div class="bar rep"><i style="width:${nob(f)?Math.round((f.nobUntil-B.rt.t)/CFG.auto.rep.nob*100):B.rt.repUsed?0:Math.round(Math.min(1,B.rt.t/CFG.auto.rep.after)*100)}%;${nob(f)?'background:#b06aff':''}"></i><span>🔧 ${nob(f)?'без бонусов '+Math.ceil(f.nobUntil-B.rt.t)+' с':B.rt.repUsed?'ремонт использован':B.rt.t<CFG.auto.rep.after?'ремонт через '+Math.ceil(CFG.auto.rep.after-B.rt.t)+' с':'ремонт +'+pct(CFG.auto.rep.heal)+' готов'}</span></div>`):`<div class="bar rep"><i style="width:${f.repairs<CFG.enemyRepair.max?100:0}%"></i><span>🔧 ${f.repairs<CFG.enemyRepair.max?'ремонт ниже '+pct(CFG.enemyRepair.below):'ремонт использован'}</span></div>`):f.blood?`<div class="bar blood"><span>🩸 на крови · приёмы до ${pct(f.blood.min)}</span></div>`:bar(f.en,f.maxEn,'en','⚡')}
+  ${bar(f.hp*ovX(B),f.maxHp*ovX(B),'','❤')}${isAuto(B)?(f.side==='p'?(f.blood?`<div class="bar blood"><i style="width:${Math.round((B.rt.boostT>0?B.rt.boostT/CFG.auto.fat.dur:1-Math.max(0,B.rt.ohCd)/CFG.auto.fat.cd)*100)}%;background:#ff5a2a"></i><span>🔥 ${B.rt.boostT>0?'перегрев '+Math.ceil(B.rt.boostT)+' с':'перегрев через '+Math.ceil(B.rt.ohCd)+' с'}</span></div>`:`<div class="bar rep"><i style="width:${nob(f)?Math.round((f.nobUntil-B.rt.t)/CFG.auto.rep.nob*100):B.rt.repUsed?0:Math.round(Math.min(1,B.rt.t/CFG.auto.rep.after)*100)}%;${nob(f)?'background:#b06aff':''}"></i><span>🔧 ${nob(f)?'без бонусов '+Math.ceil(f.nobUntil-B.rt.t)+' с':B.rt.repUsed?'ремонт использован':B.rt.t<CFG.auto.rep.after?'ремонт через '+Math.ceil(CFG.auto.rep.after-B.rt.t)+' с':'ремонт +'+pct(CFG.auto.rep.heal)+' готов'}</span></div>`):`<div class="bar rep"><i style="width:${f.repairs<CFG.enemyRepair.max?100:0}%"></i><span>🔧 ${f.repairs<CFG.enemyRepair.max?'ремонт ниже '+pct(CFG.enemyRepair.below):'ремонт использован'}</span></div>`):f.blood?`<div class="bar blood"><span>🩸 на крови · приёмы до ${pct(f.blood.min)}</span></div>`:bar(f.en,f.maxEn,'en','⚡')}
   <div class="bw ${f.frozen>0?'frozen':''} ${wr?'charging':''} ${lunge?(flip?'ll':'lr'):''} ${A&&A.k==='hit'?'late':''}">${bot(f,flip,hit)}${fxLayer(f,A)}${on?`<span class="pop ${A.k==='heal'?'heal':''} ${A.t?'c-'+A.t:''}">${A.txt}</span>`:''}</div>
   ${f.side==='e'&&!anim&&B.intent&&B.phase!=='over'&&(B.rt?rtIntent(B):true)?`<div class="intent ${B.intent.heavy?'hv':''}">${B.rt?rtIntent(B):intentText(B)}</div>`:''}
   <div class="stat">${statusChips(f)}</div>
-  <div class="wb">${f.w.map(w=>{const sh=Math.round(rtShare(f,w.t)*100),gl=wr&&wr.t===w.t;return `<div class="wbar${gl?' glow':''}${w.off||dmgd(w)||(w.jamU&&B.rt&&B.rt.t<w.jamU)?' hurt':''}" title="${W(w.t).name}: ${sh}% урона${w.dmg?', повреждено':hotOn(w)?', перегрет':''}">${mIc(w)}<span class="wf"><i style="width:${sh}%;background:${W(w.t).color}"></i></span><small>${isAuto(B)?(w.off&&w.fixAt?'🔧'+Math.ceil(w.fixAt-B.rt.t)+'с':w.t==='rep'?'реген':Math.round(totW(f,w.t))):sh+'%'}</small></div>`}).join('')}</div></div>`;
+  <div class="wb">${f.w.map(w=>{const sh=Math.round(rtShare(f,w.t)*100),gl=wr&&wr.t===w.t;return `<div class="wbar${gl?' glow':''}${w.off||dmgd(w)||(w.jamU&&B.rt&&B.rt.t<w.jamU)?' hurt':''}" title="${w.t==='rep'&&B.rt?'Регенерация '+fmtE(f.maxHp*hrOf(f)/CFG.rt.turnSec)+'/с, вылечено '+Math.round(B.rt.healP||0)+' за бой':W(w.t).name+': '+sh+'% урона'}${w.dmg?', повреждено':hotOn(w)?', перегрет':''}">${mIc(w)}<span class="wf"><i style="width:${sh}%;background:${W(w.t).color}"></i></span><small>${isAuto(B)?(w.off&&w.fixAt?'🔧'+Math.ceil(w.fixAt-B.rt.t)+'с':w.t==='rep'?(f.side==='p'?'+'+Math.round(B.rt.healP||0):'реген'):Math.round(totW(f,w.t))):sh+'%'}</small></div>`}).join('')}</div></div>`;
 }
 function battlePhone(){
   const B=S.B,R=S.run,p=B.p,e=B.e,rt=!!B.rt,A=!rt&&anim&&B.ev&&B.ev[anim.i];
@@ -1767,7 +1772,7 @@ function act(a,v){
   if(a==='round'){newRun(+v);if(lv('arsenal')){S.sel=null;S.scr='loadout'}}
   else if(a==='sel'){if(CFG.ars[v])S.sel=v}
   else if(a==='go'){if(S.sel&&CFG.ars[S.sel]){S.run.ars=S.sel;S.scr='map'}}
-  else if(a==='cont'){S.scr=S.ret||'map'}
+  else if(a==='cont'){S.scr=S.ret||'map';if(S.scr==='rest'&&!(S.run&&S.run.node&&S.run.node.k==='repair'&&!S.run.node.used))S.scr='map'}
   else if(a==='menu'){S.ret=S.scr;S.scr='home'}
   else if(a==='home'){S.scr='home';S.ret='map'}
   else if(a==='buy'){const m=CFG.meta[v],l=lv(v),c=m.cost[l];if(c!=null&&S.meta.scrap>=c){S.meta.scrap-=c;S.meta.lv[v]=l+1}}
@@ -1788,7 +1793,7 @@ function act(a,v){
   else if(a==='shellM'){const R=S.run,C=CFG.cannon;if(R&&S.meta.scrap>=C.buyMeta&&(R.shells||0)<C.max){S.meta.scrap-=C.buyMeta;R.shells=(R.shells||0)+1}}
   else if(a==='shellR'){const R=S.run,C=CFG.cannon;if(R&&(R.cash||0)>=C.buyRun&&(R.shells||0)<C.max&&R.cp<=C.until){R.cash-=C.buyRun;R.shells=(R.shells||0)+1}}
   else if(a==='node'){const R=S.run,o=R.opts&&R.opts[+v];if(o){R.node=o;if(o.id&&autoM()){if(o.can==null)o.can=o.k==='boss'?1:rnd()<(o.k==='elite'?CFG.cannon.eElite:CFG.cannon.eFight)?1:0;S.scr='brief'}else if(o.id)startFight();else if(o.k==='repair')S.scr='rest';else{S.shop=shopItems();S.scr='shop'}}}
-  else if(a==='rest'){const R=S.run;if(v==='hp'){R.hp=Math.min(R.maxHp,R.hp+Math.round(R.maxHp*CFG.rest.hp));R.en=Math.min(R.maxEn,R.en+CFG.rest.en)}else if(v==='hr')applyO({k:'hr'});else R.autoLvl=Math.min(CFG.autoMax,(R.autoLvl||1)+1);nextNode()}
+  else if(a==='rest'){const R=S.run;if(S.scr!=='rest'||!R||!R.node||R.node.k!=='repair'||R.node.used)return draw();R.node.used=1;R.ups=R.ups||[];R.ups.push(R.cp+': Ремонтная станция: '+(v==='hp'?'починка':v==='hr'?'боты':'автомодуль'));if(v==='hp'){R.hp=Math.min(R.maxHp,R.hp+Math.round(R.maxHp*CFG.rest.hp));R.en=Math.min(R.maxEn,R.en+CFG.rest.en)}else if(v==='hr')applyO({k:'hr'});else R.autoLvl=Math.min(CFG.autoMax,(R.autoLvl||1)+1);nextNode()}
   else if(a==='buy2'){const R=S.run,it=S.shop[+v],C=CFG.shop,AU=autoM();if(it&&!it.sold&&(AU?(R.cash||0):S.meta.scrap)>=it.price){if(AU)R.cash-=it.price;else S.meta.scrap-=it.price;it.sold=1;
     if(it.k==='fix')R.hp=Math.min(R.maxHp,R.hp+Math.round(R.maxHp*C.fix.pct));else if(it.k==='energy')R.en=Math.min(R.maxEn,R.en+C.energy.en);else applyO(it)}}
   else if(a==='leave'){S.shop=null;nextNode()}
