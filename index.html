@@ -239,7 +239,7 @@ const CFG={
     chassis:{hi:+(globalThis.CHI||0.5),mid:+(globalThis.CMID||0.15),lo:-0.2,every:3,ch:0.5,k:+(globalThis.CG2||0.6),fatK:+(globalThis.FK||2), // каждая 3-я очередь с шансом 50%: +60% урона пули профильным типом; Толстяк: +200% физ., но теряет столько же своей прочности
       fat:{prof:'gun',even:0},elec:{prof:'laser',hi:'em',lo:'exp'},cryo:{prof:'freon',hi:'exp',lo:'th'},scout:{prof:'laser',hi:'kin',lo:'th'},bomber:{prof:'gren',hi:'exp',lo:'em'},pyro:{prof:'fire',hi:'th',lo:'em'}},prof:0.1,adj:1,batt:0.15,mk:{dmg:1.5,cd:0.75,ammo:2},grow:{hp:+(globalThis.GH2??0.2),dmg:+(globalThis.GD??0.1),eUlt:+(globalThis.EU||0.8),kFull:1,res:+(globalThis.GR||0.3),mods:+(globalThis.GM||2),weak:0.3,boss:+(globalThis.GB||0.3),max:0.7},hyb:{dmg:0.6,frz:2,burn:1,burnK:0.5,stun:0.5,bomb:0.5}},
   auto:{lvl:4,ultK:+(globalThis.UK||1.0),cdUp:0.15,cd:{laser:24,fire:22,freon:28,shock:26,gren:26},
-    ammo:{freon:{n:24,per:1,step:2,min:14,frz:1.5},fire:{ch:0.06,burn:0.4,turns:2},laser:{p0:0.15,per:0.05},shock:{ch:0.05,push:0.5},gren:{ch:0.06,k:1}},first:0.5,eK:1,pyroRes:+(globalThis.PR||0.6),ultT:{laser:+(globalThis.LK||0.7)},burnSec:20,rep:{cd:+(globalThis.RCD||30),below:0.8,heal:0.3,nob:10,after:+(globalThis.RAF??30)},fat:{cd:12,dur:4,dmg:0.5,regen:5}},
+    ammo:{freon:{n:24,per:1,step:2,min:14,frz:1.5},fire:{ch:0.06,burn:0.4,turns:2},laser:{p0:0.15,per:0.05},shock:{ch:0.05,push:0.5},gren:{ch:0.06,k:1}},first:0.5,eK:1,pyroRes:+(globalThis.PR||0.6),ultT:{laser:+(globalThis.LK||0.7)},burnSec:20,rep:{cd:+(globalThis.RCD||30),below:0.8,heal:0.3,nob:10,after:+(globalThis.RAF??30)},fat:{cd:+(globalThis.OC||24),dur:+(globalThis.OD||10),dmg:+(globalThis.OM||0.7),regen:5}},
   // ГЛАВНЫЙ КАЛИБР (Paha 2026-12-15, автобой): ручной выстрел, 50% ТЕКУЩЕЙ прочности врага, 1 снаряд в стволе + 1 в запасе; снаряды только купить или выбить (50%), и то и другое до 10-го чекпойнта
   cannon:{pct:0.5,max:2,buyRun:40,buyMeta:30,until:10,drop:0.5,eFight:0.15,eElite:0.5,fly:1,warn:2,eAt:0.5},
   runCash:{keep:0.5}, // автобой: лом забега, в конце забега половина остатка уходит в мастерскую
@@ -395,7 +395,7 @@ const bt=t=>(CFG.w[t]&&CFG.w[t].base)||t; // базовый тип оружия 
 const rnd=Math.random;
 const pick=a=>a[Math.floor(rnd()*a.length)];
 const pct=x=>Math.round(x*100)+'%';
-const BUILD=49; // номер сборки: при смене незаконченный забег сбрасывается (цифры робота могли поменяться)
+const BUILD=49;const PATCH=2; // PATCH: видимая подверсия без сброса забега // номер сборки: при смене незаконченный забег сбрасывается (цифры робота могли поменяться)
 const KEY='varior_proto_v11',OLD=['varior_proto_v10','varior_proto_v9','varior_proto_v8','varior_proto_v7','varior_proto_v6','varior_proto_v5','varior_proto_v4','varior_proto_v3','varior_proto_v2','varior_proto_v1'];
 let S;
 
@@ -1059,7 +1059,7 @@ function home(){if(ONLY_AUTO&&S.meta.mode!=='auto'&&!S.run)S.meta.mode='auto';
     <button data-a="buy" data-v="${k}" id="buy-${k}" ${l>=max||M.scrap<cost?'disabled':''}>${l>=max?'Максимум':'Купить за '+cost+' лома'}</button></div>`}).join('');
   const types=TW.map(t=>{const c=W(t);return `<div>${ic(t,'ic')}<b>${c.name}</b><span class="mute">${c.kind}, урон ${c.dmg}. ${c.desc}. <b>${c.ch.name}</b> (${c.ch.cost} эн.): ${c.ch.desc}.</span></div>`}).join('');
   return `<section class="wrap hm">
-    <div class="hmtop"><h1>Varior <span class="mute small" id="build">версия ${BUILD}</span></h1><span class="row" style="gap:8px">${fsBtn()}<span>Лом: <span class="scrap">${M.scrap}</span></span></span></div>
+    <div class="hmtop"><h1>Varior <span class="mute small" id="build">версия ${BUILD}.${PATCH}</span></h1><span class="row" style="gap:8px">${fsBtn()}<span>Лом: <span class="scrap">${M.scrap}</span></span></span></div>
     ${S.upd?`<p class="small" style="color:#ff9a4a">Игра обновилась: незаконченный забег сброшен, лом и мастерская сохранены.</p>`:''}
     ${R?`<button class="main wide" data-a="cont" id="cont">Продолжить: ${CFG.rounds[R.r].name}, чекпойнт ${R.cp}</button>`:''}
     <p class="hl">Уровень${R?' <span class="mute small">(новый раунд завершит текущий забег)</span>':''}</p><div class="rlist">${rounds}</div>
